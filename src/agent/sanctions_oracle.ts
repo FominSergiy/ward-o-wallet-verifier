@@ -218,11 +218,20 @@ export async function checkSanctionsHttp(
   if (!trimmed) {
     throw new Error("Sanctions HTTP check requires a non-empty address");
   }
-  const baseUrl = (opts.baseUrl ?? DEFAULT_SANCTIONS_API_URL).replace(
-    /\/+$/,
-    "",
-  );
-  const endpoint = `${baseUrl}/v1/check/${encodeURIComponent(trimmed)}?only=sanctions`;
+  let parsedBase: URL;
+  try {
+    parsedBase = new URL((opts.baseUrl ?? DEFAULT_SANCTIONS_API_URL).trim());
+  } catch {
+    throw new Error("Sanctions API baseUrl must be a valid https:// URL");
+  }
+  if (parsedBase.protocol !== "https:" || parsedBase.username || parsedBase.password) {
+    throw new Error("Sanctions API baseUrl must use an https:// origin without credentials");
+  }
+  const basePath = parsedBase.pathname.replace(/\/+$/, "");
+  const endpointUrl = new URL(parsedBase.origin);
+  endpointUrl.pathname = `${basePath}/v1/check/${encodeURIComponent(trimmed)}`;
+  endpointUrl.searchParams.set("only", "sanctions");
+  const endpoint = endpointUrl.toString();
   const headers: Record<string, string> = { Accept: "application/json" };
   const apiKey = opts.apiKey?.trim();
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
